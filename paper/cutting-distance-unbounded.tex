@@ -1,0 +1,543 @@
+\documentclass[11pt]{amsart}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=1.05in]{geometry}
+\usepackage{amssymb,mathtools,booktabs,microtype,xcolor,tikz,listings}
+\usepackage[colorlinks=true,allcolors=blue!50!black]{hyperref}
+\usepackage[capitalise,noabbrev]{cleveref}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{conjecture}[theorem]{Conjecture}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{question}[theorem]{Question}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\DeclareMathOperator{\cut}{cut}
+\newcommand{\Sq}{\mathcal{S}}
+\newcommand{\Rv}{\mathcal{R}}
+\newcommand{\w}[1]{\mathtt{#1}}
+\newcommand{\eps}{\varepsilon}
+% Every \TODO must be resolved before submission.
+\DeclareRobustCommand{\todocolor}{\color{red}}
+\newcommand{\TODO}[1]{{\todocolor[#1]}}
+
+\lstset{basicstyle=\ttfamily\small,columns=fullflexible,keepspaces=true,frame=single,
+  framerule=0.3pt,xleftmargin=4pt,xrightmargin=4pt,aboveskip=8pt,belowskip=8pt,
+  morekeywords={def,theorem,inductive,where},keywordstyle=\bfseries,
+  literate={∃}{{$\exists$}}1 {∀}{{$\forall$}}1 {∧}{{$\wedge$}}1 {¬}{{$\neg$}}1
+           {≤}{{$\le$}}1 {≥}{{$\ge$}}1 {→}{{$\to$}}1}
+
+\title[Cutting distance to shuffle squares]{The cutting distance to shuffle squares is unbounded}
+\author{Clément Camin}
+\address{Independent researcher, Lyon, France}
+\email{clement@keiruaprod.fr}
+\date{December 2026}
+\subjclass[2020]{Primary 68R15; Secondary 05A05, 05A16, 68V15}
+\keywords{combinatorics on words, shuffle square, tangram, cutting distance, formal verification}
+
+\begin{document}
+\raggedbottom
+
+\begin{abstract}
+A \emph{shuffle square} is a word that splits into two disjoint identical subsequences, and a
+\emph{tangram} is a word in which every letter occurs an even number of times. Grytczuk, Pawlik and
+Pleszczy\'nski conjectured that every tangram over a $k$-letter alphabet can be turned into a shuffle square
+by cutting it in at most $c_k$ places and rearranging the pieces, and that one can take $c_k=k$ for $k\ge3$.
+We show that no such constant exists for any $k\ge 3$: the largest number of cuts needed for tangrams of length $n$
+is of order $n/\log n$. The same method gives a lower bound of order $n/\log n$ for \emph{reverse} shuffle squares, which
+refutes two further conjectures of the same authors. We also give an explicit ternary tangram of length $32$ that needs
+four cuts. This example and the fact that no constant $c_k$ exists for any $k\ge3$ have been verified in Lean~4. The binary case remains open.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction}
+
+A word is a \emph{shuffle square} if its positions can be partitioned into two sets that spell the same
+word when read from left to right. For instance, $\w{010111}$ is a shuffle square, since it splits into
+two copies of $\w{011}$. If one of the two sets spells the reversal of the word spelled by the other, we speak of a
+\emph{reverse shuffle square}. Both notions were introduced by Henshall, Rampersad and
+Shallit~\cite{HRS}; see~\cite{HHNT} for their enumeration. Recognizing shuffle squares is
+NP-complete~\cite{BussSoltys}, even over a binary alphabet~\cite{BulteauVialette}.
+
+In both cases every letter occurs an even number of times. Words with this property are called
+\emph{tangrams}. Grytczuk, Pawlik and Pleszczy\'nski~\cite{GPP2} proposed to measure how far a tangram is from a
+shuffle square by cutting and rearranging.
+
+\begin{definition}[\cite{GPP2}]
+Let $\mathcal F$ be a family of words. The \emph{cutting distance} $\cut(T,\mathcal F)$ is the least $q\ge 0$ for which there are a factorization
+$T=U_1U_2\cdots U_{q+1}$ and a permutation $\tau$ of $\{1,\dots,q+1\}$ such that
+$U_{\tau(1)}U_{\tau(2)}\cdots U_{\tau(q+1)}\in\mathcal F$. Let $\Sq_k$ and $\Rv_k$ be the families of
+shuffle squares and of reverse shuffle squares over a $k$-letter alphabet. For even $n$, let $s(k,n)$ and $r(k,n)$ be the maxima of $\cut(T,\Sq_k)$ and
+$\cut(T,\Rv_k)$ over all $k$-ary tangrams $T$ of length $n$, and let $s(k)=\sup_n s(k,n)$ and $r(k)=\sup_n r(k,n)$.
+\end{definition}
+
+Factors may be permuted but not reversed. The paper~\cite{GPP2} contains the following conjectures.
+
+\begin{conjecture}[{\cite[Conjectures 3--6]{GPP2}}]\label{conj}
+\leavevmode
+\begin{enumerate}
+\item[(a)] $s(k)<\infty$ for every $k$, and moreover $s(2)=1$ and $s(k)=k$ for all $k\ge3$.
+\item[(b)] $r(k)<\infty$ for every $k$, and moreover $r(k)=k$ for all $k\ge 3$.
+\end{enumerate}
+\end{conjecture}
+
+The value $k$ is suggested by the necklace splitting theorem~\cite{GW,AW,Alon}, which implies that $k$ cuts are enough to
+obtain a word $UV$ in which $V$ is an anagram of~$U$. The equality $s(2)=1$ was refuted in~\cite{GPP1}, where a binary tangram of length $24$
+is given that needs at least two cuts. The inequality $s(k)\le k$ for all $k\ge2$ is stated
+as a conjecture in~\cite{GPR} and was posed again at WORDS 2025~\cite{WORDS}. It is proved in~\cite{GPP2} that $r(2)=1$.
+
+We show that \cref{conj} fails for every $k\ge3$, even in its weakest form.
+
+\begin{theorem}\label{main}
+For every fixed $k\ge 3$ we have $s(k,n)=\Theta(n/\log n)$ as $n\to\infty$ through even integers. In particular, $s(k)=\infty$.
+\end{theorem}
+
+\begin{theorem}\label{mainrev}
+For every fixed $k\ge 3$ we have $r(k,n)=\Omega(n/\log n)$ as $n\to\infty$ through even integers. In particular, $r(k)=\infty$.
+\end{theorem}
+
+The lower bounds come from counting. Cutting a word in $q$ places and rearranging the pieces produces at most
+$n^{O(q)}$ words, so if shuffle squares are exponentially rare among tangrams, then most tangrams need
+$\Omega(n/\log n)$ cuts. For $k\ge5$ this rarity is immediate (\cref{sec:five}). First-moment arguments of this kind
+are also used for twins in random words, see~\cite{DGR}. For $k=3$ the obvious bound on the number of shuffle squares is larger than the
+number of tangrams, and we count inside a suitable family of words with long runs instead (\cref{sec:three}).
+\Cref{sec:rev} treats reverse shuffle squares, and \cref{sec:upper} gives the upper bound.
+The arguments are not constructive. In \cref{sec:explicit} we present an explicit ternary tangram with $\cut(T,\Sq_3)=4$.
+
+No such argument can work for $k=2$: He and Post~\cite{HP} proved that almost all binary tangrams are shuffle squares.
+Whether $s(2)$ is finite remains open; see \cref{sec:binary}.
+
+\section{Alphabets with at least five letters}\label{sec:five}
+
+\begin{proposition}\label{five}
+Let $k\ge5$ and let $n$ be even. If $\cut(T,\Sq_k)\le q<n$ for every $k$-ary tangram $T$ of length $n$, then
+$(q+1)\,n^{q}\ge 2^{-k}(k/4)^{n/2}$. Hence $s(k,n)\ge \bigl(\tfrac12\ln\tfrac k4-o(1)\bigr)\,n/\ln n$. The same holds for $\Rv_k$ and $r(k,n)$.
+\end{proposition}
+
+\begin{proof}
+A shuffle square of length $n$ is determined by the set of positions of one copy and the word which that copy spells. So there are at most
+$\binom{n}{n/2}k^{n/2}\le(4k)^{n/2}$ of them, and the same bound holds for reverse shuffle squares.
+If $T$ can be rearranged into $W'$ with at most $q$ cuts, then it can be done with exactly $q$ cuts, and $T$ is obtained from $W'$ in the same way. Each $W'$ therefore
+arises from at most $\binom{n-1}{q}(q+1)!\le (q+1)n^q$ words $T$. The number of $k$-ary tangrams of length $n$ is
+$2^{-k}\sum_{j}\binom kj(k-2j)^n\ge2^{-k}k^n$. Comparing the two counts gives the claim.
+\end{proof}
+
+Exact values in place of these estimates, together with the sharper bound $\frac{1}{n/2+1}\binom{n}{n/2}k^{n/2}$ for the number of shuffle squares
+(see~\cite{HHNT}), already show that $s(k)>k$ at moderate lengths. For example, this gives tangrams of length $204$ over five letters, of length $134$ over six letters and of length $104$ over ten letters
+for which $k$ cuts do not suffice.
+
+\subsection*{Formal verification}
+We formalized the qualitative part of \cref{five} in Lean~4~\cite{Lean}, for every $k\ge5$ and for both kinds of shuffle squares, using only the core library. With
+\texttt{IsTangram}, \texttt{ShuffleSquare} and \texttt{CutsTo} as in \cref{sec:explicit}, except that the alphabet is \texttt{Fin k} and \texttt{CutsTo} takes the target property as an argument, the statements are the following.
+
+\begin{lstlisting}
+theorem shuffle_unbounded {k : Nat} (hk : 5 ≤ k) (c : Nat) :
+    ∃ w : List (Fin k), IsTangram w ∧ ¬ CutsTo ShuffleSquare c w
+
+theorem reverse_unbounded {k : Nat} (hk : 5 ≤ k) (c : Nat) :
+    ∃ w : List (Fin k), IsTangram w ∧ ¬ CutsTo ReverseShuffleSquare c w
+\end{lstlisting}
+
+The formal proof follows the argument above with cruder estimates. It encodes each word of length $2r$ by a splitting mask, the word spelled by one copy and the positions of $c$ factors, and applies the pigeonhole principle. The proof
+depends on the standard axioms \texttt{propext}, \texttt{Classical.choice} and \texttt{Quot.sound}, and is checked in a few seconds. The bound $\Omega(n/\log n)$ is not formalized.
+
+\section{Three letters}\label{sec:three}
+
+Since a rearrangement of a ternary word is ternary, $s(k,n)\ge s(3,n)$ and $r(k,n)\ge r(3,n)$ for $k\ge3$. So it suffices to
+prove the lower bounds for $k=3$.
+
+\subsection*{The family}
+Fix an even integer $K$, to be chosen later. For $M\ge4$ let $\mathcal F_M$ be the set of the $K^M$ words
+\[
+  \w0^{\ell_1}\w1^{\ell_2}\w2^{\ell_3}\w0^{\ell_4}\w1^{\ell_5}\cdots\qquad(M\text{ runs},\ 1\le\ell_i\le K),
+\]
+in which the letters of consecutive runs follow the cyclic pattern $\w0,\w1,\w2$.
+
+\begin{lemma}\label{family}
+For every sufficiently large even $n$ there is an $M\ge n/K$ such that $\mathcal F_M$ contains at least $K^{M-4}/M$ tangrams of length $n$.
+\end{lemma}
+
+\begin{proof}
+Let $\sigma_M=\lfloor (M-3)(K+1)/2\rfloor$. Since $\sigma_{M+1}-\sigma_M\le K/2+1$, we may choose $M$ with $K\le n-\sigma_M\le 2K$. The sum
+$\ell_1+\dots+\ell_{M-3}$ of independent uniform variables has a symmetric unimodal distribution on fewer than $(M-3)K$ values, so it takes
+the value $\sigma_M$ for at least $K^{M-3}/(MK)$ choices. Given such a choice, the last three runs have three different letters. Being a tangram prescribes the
+parity of each of their lengths, and the sum of these parities agrees with that of $n-\sigma_M$ because $n$ is even. As $K\le n-\sigma_M\le2K$, there are lengths in $\{1,\dots,K\}$
+with these parities and with sum $n-\sigma_M$ (for $K\ge 6$). Finally, $n\le KM$.
+\end{proof}
+
+\subsection*{Units and edges}
+Let $T\in\mathcal F_M$, and suppose that $q$ cuts and a rearrangement turn $T$ into a shuffle square $W'$. The cuts divide some runs of $T$ into
+pieces. We call the resulting pieces, including the runs that are not cut, \emph{units}. Let $u_1,\dots,u_N$ be the units in the order in which they occur in $W'$.
+Then $N\le M+q$, every unit has length at most $K$, and consecutive units follow the cyclic pattern except possibly at the $q$ \emph{junctions} between rearranged factors.
+
+Fix a splitting of $W'$ into two copies of a word. Match the $t$-th letter of one copy with the $t$-th letter of the other, for every $t$,
+and call the earlier of two matched letters \emph{left} and the later one \emph{right}. If $(a,b)$ and $(a',b')$ are matched pairs with $a<b$, $a'<b'$ and $a<a'$, then $b<b'$.
+Indeed, if $a,a'$ belong to the same copy this is clear. If they belong to different copies, say with indices $t$ and $t'$, then $b$ is in the copy of $a'$. From $b'<b$ we would get
+$t'<t$ by comparing $a'<b$, and $t<t'$ by comparing $a<b'$, a contradiction. This is the known fact that shuffle squares correspond to nest-free matchings~\cite{GPR}.
+
+Join $u_i$ and $u_j$, $i\le j$, by an edge $(i,j)$ if some left letter in $u_i$ is matched with a right letter in $u_j$. Edges $(i,i)$ are allowed and are called loops.
+By the previous paragraph the edges form a chain
+\[
+  (i_1,j_1),\ (i_2,j_2),\ \dots,\ (i_E,j_E),\qquad i_1\le i_2\le\cdots,\quad j_1\le j_2\le\cdots .
+\]
+Let $Z$ be the number of units that contain only left letters or only right letters.
+
+\begin{lemma}\label{edges}
+We have $E\le N-Z/4+q$. Moreover, the number of indices $t$ with $i_t=i_{t+1}$ or $j_t=j_{t+1}$ is at most $Z/2+2q$.
+\end{lemma}
+
+\begin{proof}
+Let $x$ be the number of $t$ with $i_t=i_{t+1}$, and $y$ the number of $t$ with $j_t=j_{t+1}$. Let $L$ and $R$ be the numbers of units containing left and right letters, respectively. Then
+$E=L+x=R+y$. Every unit contains a left or a right letter, so $L+R=2N-Z$ and
+\begin{equation}\label{twoE}
+  2E=2N-Z+x+y.
+\end{equation}
+Suppose that $i_t=i_{t+1}$, and put $j=j_t<j'=j_{t+1}$. The units $u_j$ and $u_{j'}$ consist of the same letter, namely that of $u_{i_t}$. If there is no
+junction between them, the cyclic pattern gives $j'\ge j+3$. The units strictly between them contain no right letters, because the chain is monotone. So each such $t$ accounts either for a junction or for
+at least two units without right letters. Different $t$ account for different junctions and units, since the intervals from $j_t$ to $j_{t+1}$ overlap at most in endpoints. Hence $x\le (N-R)/2+q$. By symmetry $y\le(N-L)/2+q$, and therefore
+$x+y\le Z/2+2q$. Now use \eqref{twoE}.
+\end{proof}
+
+\subsection*{Counting}
+We bound the number of $T\in\mathcal F_M$ with $\cut(T,\Sq_3)\le q$. The word $T$ is determined by the following data.
+
+\begin{enumerate}
+\item[(i)] \emph{The cuts and the permutation.} Each cut lies inside or at the end of one of the $M$ runs, so there are at most $(2M)^q(q+1)!$ choices.
+They determine $N$ and the position in $T$ of each unit $u_i$.
+\item[(ii)] \emph{The structure.} This consists of the sets of units without left and without right letters, and, for each step of the chain, the information whether $i$, $j$ or both
+increase. It determines all edges. By \cref{edges}, for a given $Z$ there are at most
+\[
+  \binom NZ2^Z\cdot\sum_{h\le Z/2+2q}\binom{N+q}{h}2^{h}
+\]
+choices.
+\item[(iii)] \emph{The weights.} Let $m_e\ge1$ be the number of matched pairs belonging to the edge $e$. The length of a unit is the sum of $m_e$ over its edges, where loops count twice.
+So the weights determine all the lengths.
+\end{enumerate}
+
+\begin{lemma}\label{weights}
+For given data \textup{(i)} and \textup{(ii)}, the number of choices in \textup{(iii)} is at most $K^{E}\,2^{-(N-Z)^2/(3N+2q)}$.
+\end{lemma}
+
+\begin{proof}
+Each weight is at most $K$, as every unit has length at most $K$. Let $B$ be the set of the $N-Z$ units that contain both left and right letters. A unit in $B$ has a loop or is incident
+with at least two edges. By Tur\'an's theorem, the graph induced on $B$ contains an independent set $I$ with
+\[
+  |I|\ \ge\ \frac{|B|^2}{|B|+2E}\ \ge\ \frac{(N-Z)^2}{3N+2q},
+\]
+where we used $E\le N+q$. No edge is incident with two units of $I$. For $u\in I$, consider the weights of the edges at $u$. If $u$ has a loop $e$, then $2m_e\le K$. If not, it has two edges $e,e'$ with $m_e+m_{e'}\le K$, which holds
+for at most $K^2/2$ pairs. In both cases the number of choices at $u$ is reduced by a factor of at least~$2$. These reductions concern disjoint sets of edges.
+\end{proof}
+
+\begin{proof}[Proof of the lower bound in \cref{main}]
+Let $q\le\delta M/\ln M$ for a constant $\delta>0$. Then $N=(1+o(1))M$. Write $Z=\zeta N$ and $H(p)=-p\ln p-(1-p)\ln(1-p)$. The number of choices in (i) is at most $e^{(2\delta+o(1))M}$. By \cref{edges,weights}, the number of
+$T\in\mathcal F_M$ with $\cut(T,\Sq_3)\le q$ is at most
+\[
+  K^M\exp\Bigl(\bigl(2\delta+\max_{0\le\zeta\le1}\varphi_K(\zeta)+o(1)\bigr)M\Bigr),
+\]
+where
+\[
+  \varphi_K(\zeta)=H(\zeta)+H(\zeta/2)+\tfrac{3\zeta}{2}\ln2-\tfrac{\zeta}{4}\ln K-\tfrac{(1-\zeta)^2}{3}\ln 2 .
+\]
+The first two terms tend to $0$ as $\zeta\to0$. So there is a $\zeta_0>0$, not depending on $K$, such that $\varphi_K(\zeta)\le-\frac16\ln2$ for $\zeta\le\zeta_0$ and all $K\ge1$. For $\zeta\ge\zeta_0$ we
+have $\varphi_K(\zeta)\le 5\ln 2-\frac{\zeta_0}{4}\ln K$. Hence we can fix an even $K\ge6$ with $\max\varphi_K<0$, and then a $\delta>0$ with $2\delta+\max\varphi_K<0$. With these choices the bound is $K^Me^{-cM}$ with some
+$c>0$ for all large $M$, which is smaller than the number $K^{M-4}/M$ of tangrams in \cref{family}. So for every large even $n$ there is a ternary tangram of length $n$ with
+$\cut(T,\Sq_3)>\delta M/\ln M$, and $M\ge n/K$.
+\end{proof}
+
+\begin{remark}
+Numerically, $\max\varphi_K<-0.04$ for $K=2^{28}$. The constants obtained in this way are very small, and we made no attempt to optimize them.
+\end{remark}
+
+\subsection*{Formal verification}
+The qualitative part of \cref{main} is also formalized in Lean~4, again with the core library only:
+
+\begin{lstlisting}
+theorem no_constant_three {k : Nat} (hk : 3 ≤ k) :
+    ¬ ∃ c, ∀ w : List (Fin k), IsTangram w → CutsTo ShuffleSquare c w
+\end{lstlisting}
+
+The formal proof uses the same family of words, but replaces the edge count by a potential function, which is more convenient for induction. We sketch it here.
+A word is read run by run, as in \cref{queue}, and the part $q$ by which one copy is ahead is stored as a list $Q$ of maximal blocks of equal letters. Let $K=t^{17}$ with $t=1000$, and write the letters as residues modulo~$3$.
+If the next run has letter $x$ and $Q$ has first letter $f$, last letter $l$ and block lengths $j_1,\dots,j_m$, $m\ge1$, put
+\[
+  \Psi(x,Q)=A(f-x)\,B(l-x)\prod_{i=1}^m\frac{2K-\min(j_i,K)}{2t^{27}},
+\]
+where $(A(0),A(1),A(2))=(t^{18},t^9,1)$ and $(B(0),B(1),B(2))=(t^{11},t^5,1)$, and let $\Psi(x,\emptyset)=t^8$. The main step is the inequality
+\[
+  \sum_{\ell=1}^{K}\ \sum_{Q'}\Psi(x+1,Q')\ \le\ \tfrac45\,K\,\Psi(x,Q),
+\]
+in which $Q'$ ranges over the possible results of reading $x^\ell$ from $Q$. The main contribution comes from the steps that remove the first block and append a new one.
+As the potential changes by a factor of at most $t^{29}$ when the expected letter changes, junctions can be given a small weight, and induction shows that the number of shuffle squares with $n$ runs and a bounded number of junctions is $O((\frac9{10}K)^n)$. This contradicts the
+number $K^M$ of words in the family when $M$ is large. The development has about $2000$ lines and depends on the axioms \texttt{propext}, \texttt{Classical.choice} and \texttt{Quot.sound}. It was compiled with Lean 4.37.1, and the final theorem was also accepted by the independent type checker \texttt{nanoda}. The quantitative
+bound $\Omega(n/\log n)$ and \cref{mainrev} for $k=3,4$ are not formalized.
+
+\section{Reverse shuffle squares}\label{sec:rev}
+
+Let $W'$ be a reverse shuffle square of length $2m$, split into copies spelling $v$ and the reversal of $v$. Match the $t$-th letter of the first copy with the $(m+1-t)$-th letter of the second. If the first
+half of $W'$ contains $a$ letters of the first copy, it contains the first $m-a$ letters of the second one. The partners of the former are the last $a$ letters of the second copy, so they lie in the second half. Hence every matched pair has one letter in each half. The pairs whose left letter belongs to the first copy
+form a class $\mathcal A$, the others a class $\mathcal B$. Within each class the pairs are nested: as the left letter moves right, the right letter moves left.
+
+\begin{proof}[Proof of \cref{mainrev}]
+We follow \cref{sec:three} and indicate the changes. We also cut $W'$ in the middle, which gives at most $q+1$ additional cut positions in total, $N\le M+q+1$ units, and at most $2KN$ further choices in (i). Number the units of the second half from right to left. Then
+the edges of each class form a monotone chain between the units of the first half and those of the second half, and there are no loops. Let $E$ be the total number of edges of the two chains, where an edge occurring in both is counted twice. Let $Z$ be the number
+of units that meet only one of the two classes.
+
+For the class $\mathcal A$, let $a$ be the number of units that meet it, and let $E_{\mathcal A}$, $x$, $y$ be as in the proof of \cref{edges}. Then $2E_{\mathcal A}\le a+x+y$. The argument given there, with ``units without right letters''
+replaced by ``units in the second half that do not meet $\mathcal A$'', shows that $x+y\le(N-a)/2+q+1$. With $b$ the number of units that meet $\mathcal B$, and $a+b=2N-Z$, we get
+\[
+  2E\le (a+b)+\frac{2N-a-b}{2}+2(q+1)=2N-\frac Z2+2(q+1),
+\]
+so $E\le N-Z/4+q+1$. The total number of steps in which only one coordinate changes is at most $Z/2+2(q+1)$. Each of the $N-Z$ units that meet both classes is incident with at least two edges, counted with multiplicity, so \cref{weights} holds
+with $q$ replaced by $q+1$. The structure is now given by the sets of units that miss $\mathcal A$ and that miss $\mathcal B$ and by the types of the steps in both chains. The number of structures satisfies the same bound as before up to a factor $e^{o(M)}$. The rest of the proof is unchanged.
+\end{proof}
+
+\section{The upper bound}\label{sec:upper}
+
+\begin{proof}[Proof of the upper bound in \cref{main}]
+Let $T$ be a $k$-ary tangram of length $n$ and let $L=\lfloor\frac12\log_kn\rfloor$. Cut $T$ into blocks of length $L$ and a remainder of length less than $L$. There are at most $k^L\le\sqrt n$ different blocks. Pair up equal blocks as long as possible, and
+put the two blocks of each pair next to each other. This gives a concatenation of squares $XX$. At most $\sqrt n$ blocks remain. Cut these and the remainder into single letters. As $T$ is a tangram, the remaining letters can also be paired. A concatenation of
+shuffle squares is a shuffle square, so we have used at most $n/L+(\sqrt n+1)L=O(n/\log n)$ cuts.
+\end{proof}
+
+This argument works for $k=2$ as well, so $s(2,n)=O(n/\log n)$. It does not apply to reverse shuffle squares, since $XX$ need not be one. We do not know
+the order of $r(3,n)$.
+
+\section{An explicit word}\label{sec:explicit}
+
+The smallest possible violation of $s(3)\le3$ is a ternary tangram with cutting distance $4$. Here is one.
+
+\begin{theorem}\label{word}
+Let $W=\w{00211120111111022222221000001210}$. Then $W$ is a ternary tangram of length $32$ with
+$\cut(W,\Sq_3)=4$.
+\end{theorem}
+
+The word contains ten letters $\w0$, twelve letters $\w1$ and ten letters $\w2$. To see that four cuts suffice, cut $W$ into
+\[
+  U_1=\w{0},\quad U_2=\w{021},\quad U_3=\w{112011},\quad U_4=\w{11110222},\quad U_5=\w{22221000001210}.
+\]
+Then $U_4U_2U_1U_5U_3$ is a shuffle square of the word $\w{1102222100012011}$, as \cref{fig} shows.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[x=0.415cm,y=0.5cm,every node/.style={font=\ttfamily,inner sep=0pt}]
+  \def\first{1,2,5,6,7,8,10,11,12,18,19,23,24,26,27,28}
+  \foreach \i in \first {\fill[blue!18] (\i-0.5,-0.5) rectangle (\i+0.5,0.5);}
+  \foreach \c [count=\i] in {1,1,1,1,0,2,2,2,0,2,1,0,2,2,2,2,1,0,0,0,0,0,1,2,1,0,1,1,2,0,1,1}
+    {\node at (\i,0) {\c};}
+  \foreach \x in {0.5,8.5,11.5,12.5,26.5,32.5} {\draw (\x,-0.75)--(\x,0.75);}
+  \foreach \x/\l in {4.5/4,10/2,12/1,19.5/5,29.5/3} {\node[font=\small] at (\x,1.2) {$U_{\l}$};}
+\end{tikzpicture}
+\caption{The rearrangement $U_4U_2U_1U_5U_3$. The shaded letters and the unshaded letters both spell
+$\w{1102222100012011}$.}
+\label{fig}
+\end{figure}
+
+For the lower bound we use a standard test, which reads a word once while storing the part by which one of the
+two copies is ahead of the other.
+
+\begin{lemma}\label{queue}
+Let $w=w_1\cdots w_n$ be a word. Start with the empty word $q=\eps$ and read $w_1,\dots,w_n$ in turn.
+On reading a letter $x$, either replace $q$ by $qx$, or, if $q=xq'$, replace $q$ by $q'$. Then $w$ is a
+shuffle square if and only if some sequence of choices ends with $q=\eps$. Moreover, in such a sequence,
+before each letter $w_i$ is read, the current word $q$ is a subsequence of $w_iw_{i+1}\cdots w_n$.
+\end{lemma}
+
+\begin{proof}
+Suppose that some sequence of choices ends with $q=\eps$. Letters are removed from $q$ in the order in
+which they were appended, so the positions of $w$ at which a letter was appended and those at which a
+letter was removed spell the same word. These two sets partition the positions of $w$.
+
+Conversely, suppose that $w$ splits into two copies of a word $u$. After $i$ letters have been read, the
+two copies have spelled prefixes $u'$ and $u''$ of $u$; say that $u''$ is the longer one, and let $q_i$ be
+the word with $u''=u'q_i$. If the next letter belongs to the copy that is ahead, or if $q_i=\eps$, it is
+appended to $q_i$. Otherwise it belongs to the copy that is behind, so it is the first letter of $q_i$ and
+is removed. Both moves are allowed, and $q_n=\eps$.
+
+For the last statement, every letter of the current $q$ must still be removed, in order, by equal letters
+of $w$ that have not yet been read.
+\end{proof}
+
+The set of all words $q$ reachable after $i$ letters can be computed from the set for $i-1$, so
+\cref{queue} gives a deterministic test. The final condition of the lemma allows one to discard
+most of the candidates early.
+
+\begin{proposition}\label{finite}
+No word obtained from $W$ by at most three cuts and a rearrangement of the resulting factors is a
+shuffle square.
+\end{proposition}
+
+\begin{proof}
+We may assume that all factors are nonempty and that no two factors that are consecutive in $W$ remain
+consecutive in the same order, since otherwise fewer cuts give the same word. The number of such
+permutations of $1,2,3,4$ factors is $1,1,3,11$, so there are
+\[
+  1+\binom{31}{1}\cdot 1+\binom{31}{2}\cdot 3+\binom{31}{3}\cdot 11=50\,872
+\]
+rearrangements to consider. They yield $36\,531$ distinct words. Applying the test of
+\cref{queue} to each of them shows that none is a shuffle square.
+\end{proof}
+
+This proves \cref{word}. The check takes a few seconds with the Python script
+\texttt{verify.py} in the ancillary files, which shares no code with the program that found $W$.
+
+\subsection*{Formal verification}
+We formalized the lower bound in Lean~4~\cite{Lean}, version 4.37.1, using only the core
+library. Here \texttt{L} is a type with three elements \texttt{a}, \texttt{b}, \texttt{c} standing for $\w0,\w1,\w2$.
+
+\begin{lstlisting}
+inductive Interleave : List L → List L → List L → Prop
+  | nil : Interleave [] [] []
+  | left  {s t w} (x : L) : Interleave s t w → Interleave (x :: s) t (x :: w)
+  | right {s t w} (x : L) : Interleave s t w → Interleave s (x :: t) (x :: w)
+
+def ShuffleSquare (w : List L) : Prop := ∃ s, Interleave s s w
+
+def IsTangram (w : List L) : Prop := ∀ x : L, w.count x % 2 = 0
+
+def CutsTo (m : Nat) (w : List L) : Prop :=
+  ∃ ps qs : List (List L), ps.length ≤ m ∧ ps.flatten = w
+    ∧ qs.Perm ps ∧ ShuffleSquare qs.flatten
+\end{lstlisting}
+
+Thus \texttt{CutsTo m w} says that $w$ can be cut into at most $m$ factors that can be rearranged into a
+shuffle square. The main formal statements are these.
+
+\begin{lstlisting}
+theorem W_counterexample : IsTangram W ∧ ¬ CutsTo 4 W
+
+theorem conjecture_false_for_three : ¬ ∀ w : List L, IsTangram w → CutsTo 4 w
+\end{lstlisting}
+
+The proof has two parts. The first shows that the test of \cref{queue}, written as a Boolean function
+\texttt{chk}, accepts every shuffle square, and that every way of cutting and rearranging into
+at most four factors is covered by an explicit enumeration. The second evaluates the test on
+this enumeration. For simplicity, the formal enumeration allows empty factors and all $24$ permutations, which gives
+$\binom{35}{3}\cdot 24=157\,080$ cases. They are divided into $561$ lemmas according to the lengths of the
+first two factors.
+
+Every evaluation is carried out by reduction in the Lean kernel, through \texttt{decide +kernel}. We do not use
+\texttt{native\_decide}, so the proof does not rely on running compiled versions of our definitions. Lean reports that the
+final theorem depends only on the standard axioms \texttt{propext}, \texttt{Classical.choice} and \texttt{Quot.sound}. Checking all files takes about a quarter of an hour of processor time.
+
+\subsection*{Data}
+\Cref{tab} gives the number of ternary tangrams by cutting distance, up to
+renaming the letters. The rows for $n\le 14$ agree with Table~1 of~\cite{GPP2}; those for $n=16$ and $n=18$
+extend it. Tangrams with at most two letters are not listed; by a separate exhaustive run, those of length at most $22$ have cutting distance at most~$1$.
+Hence a ternary tangram with cutting distance $4$ has length at least $20$.
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{@{}rrrrrr@{}}
+\toprule
+& \multicolumn{4}{c}{cutting distance to $\Sq_3$} & \\
+\cmidrule(lr){2-5}
+$n$ & $0$ & $1$ & $2$ & $3$ & total\\
+\midrule
+6 & 5 & 7 & 3 & 0 & 15 \\
+8 & 63 & 107 & 40 & 0 & 210 \\
+10 & 578 & 1\,167 & 460 & 0 & 2\,205 \\
+12 & 4\,817 & 11\,227 & 5\,074 & 2 & 21\,120 \\
+14 & 38\,933 & 103\,272 & 52\,955 & 35 & 195\,195 \\
+16 & 312\,019 & 929\,235 & 535\,436 & 540 & 1\,777\,230 \\
+18 & 2\,505\,643 & 8\,258\,354 & 5\,305\,999 & 6\,989 & 16\,076\,985 \\
+\bottomrule
+\end{tabular}
+\medskip
+\caption{Ternary tangrams of length $n$ in which all three letters occur, up to renaming the letters.}
+\label{tab}
+\end{table}
+
+The word $W$ was found by a local search that minimizes the number of successful rearrangements with at most three cuts. Two longer examples, also confirmed by \texttt{verify.py}, are
+$\w{1020222011111200000000122222200210}$ and $\w{100000000122101000210011111102222201}$, of lengths $34$ and $36$.
+
+\section{Two letters and open questions}\label{sec:binary}
+
+In \cref{edges} we used that a run and the next run with the same letter are separated by at least two other runs. Over a binary alphabet they are separated by only one, and the same computation gives only $E\le N+q$. This is consistent
+with the theorem of He and Post~\cite{HP}. An analogous local search over binary tangrams of lengths $24$ to $44$ found no word that needs three cuts. In fact, the smallest number of successful rearrangements with at most two cuts that it reached
+increased with the length. This supports the conjecture of~\cite{GPR} that two cuts always suffice for $k=2$.
+
+\begin{question}
+Is $s(2)$ finite? Is $s(2)=2$?
+\end{question}
+
+\begin{question}
+What is the order of magnitude of $r(k,n)$ for $k\ge3$?
+\end{question}
+
+\begin{question}
+Does a uniformly random ternary tangram of length $n$ need an unbounded number of cuts with high probability? \Cref{five} gives this for $k\ge5$, with uniformly random $k$-ary tangrams.
+\end{question}
+
+\begin{question}
+Find explicit ternary tangrams with arbitrarily large cutting distance to $\Sq_3$. What is the least length of one with cutting distance $4$? It lies between $20$ and $32$.
+\end{question}
+
+\section*{Code and data availability}
+The Lean development, the verification scripts, numerical checks of \cref{edges} and of its analogue in \cref{sec:rev} on randomly generated examples, and the search programs are included
+as ancillary files with this submission and at github.com/keirua/shuffle-squares-cutting-distance. The following have been formally verified: $s(k)=\infty$ for $k\ge3$, $r(k)=\infty$ for $k\ge5$, and the lower bound in \cref{word}. The other proofs have not.
+
+\section*{Use of generative AI}
+The theorems, their proofs, the Lean development, the computations, the literature search and a first version of this text were produced by Claude Opus~5.5 (Anthropic), working at the request of the author.
+The author takes responsibility for the content of the paper.
+
+\begin{thebibliography}{99}\setlength{\itemsep}{0pt}
+
+\bibitem{Alon} N.~Alon, \emph{Splitting necklaces}, Adv. Math. \textbf{63} (1987), no.~3, 247--253.
+\href{https://doi.org/10.1016/0001-8708(87)90055-7}{doi:10.1016/0001-8708(87)90055-7}.
+
+\bibitem{AW} N.~Alon and D.~B.~West, \emph{The {B}orsuk--{U}lam theorem and bisection of necklaces},
+Proc. Amer. Math. Soc. \textbf{98} (1986), no.~4, 623--628.
+\href{https://doi.org/10.1090/S0002-9939-1986-0861764-9}{doi:10.1090/S0002-9939-1986-0861764-9}.
+
+\bibitem{BulteauVialette} L.~Bulteau and S.~Vialette, \emph{Recognizing binary shuffle squares is
+{NP}-hard}, Theoret. Comput. Sci. \textbf{806} (2020), 116--132.
+
+\bibitem{BussSoltys} S.~Buss and M.~Soltys, \emph{Unshuffling a square is {NP}-hard}, J. Comput. System
+Sci. \textbf{80} (2014), no.~4, 766--776.
+\href{https://doi.org/10.1016/j.jcss.2013.11.002}{doi:10.1016/j.jcss.2013.11.002}.
+
+\bibitem{DGR} A.~Dudek, J.~Grytczuk and A.~Ruci\'nski, \emph{Long twins in random words}, preprint, 2021.
+\href{https://arxiv.org/abs/2112.14197}{arXiv:2112.14197}.
+
+\bibitem{GW} C.~H.~Goldberg and D.~B.~West, \emph{Bisection of circle colorings}, SIAM J. Algebraic
+Discrete Methods \textbf{6} (1985), no.~1, 93--106.
+\href{https://doi.org/10.1137/0606010}{doi:10.1137/0606010}.
+
+\bibitem{GPP1} J.~Grytczuk, B.~Pawlik and M.~Pleszczy\'nski, \emph{Variations on shuffle squares},
+preprint, 2023, revised 2024. \href{https://arxiv.org/abs/2308.13882}{arXiv:2308.13882}.
+
+\bibitem{GPP2} J.~Grytczuk, B.~Pawlik and M.~Pleszczy\'nski, \emph{More variations on shuffle squares},
+Symmetry \textbf{15} (2023), no.~11, 1982.
+\href{https://doi.org/10.3390/sym15111982}{doi:10.3390/sym15111982}.
+
+\bibitem{WORDS} J.~Grytczuk, B.~Pawlik and M.~Pleszczy\'nski, \emph{Reconstructing shuffle squares from
+cuts}, in: Open problems, WORDS 2025.
+\href{https://words2025.loria.fr/files/2025/07/webpage-open-problems-1.pdf}{words2025.loria.fr}.
+
+\bibitem{GPR} J.~Grytczuk, B.~Pawlik and A.~Ruci\'nski, \emph{Shuffle squares and ordered nest-free
+graphs}, preprint, 2025. \href{https://arxiv.org/abs/2503.22043}{arXiv:2503.22043}.
+
+\bibitem{HHNT} X.~He, E.~Huang, I.~Nam and R.~Thaper, \emph{Shuffle squares and reverse shuffle squares},
+European J. Combin. \textbf{116} (2024), 103883.
+\href{https://arxiv.org/abs/2109.12455}{arXiv:2109.12455}.
+
+\bibitem{HP} X.~He and L.~Post, \emph{Asymptotically half of binary words are shuffle squares}, preprint, 2025.
+\href{https://arxiv.org/abs/2512.12077}{arXiv:2512.12077}.
+
+\bibitem{HRS} D.~Henshall, N.~Rampersad and J.~Shallit, \emph{Shuffling and unshuffling}, Bull. Eur.
+Assoc. Theor. Comput. Sci. \textbf{107} (2012), 131--142.
+\href{https://arxiv.org/abs/1106.5767}{arXiv:1106.5767}.
+
+\bibitem{Lean} L.~de~Moura and S.~Ullrich, \emph{The {L}ean 4 theorem prover and programming language},
+in: Automated Deduction -- CADE 28, Lecture Notes in Comput. Sci., vol.~12699, Springer, 2021,
+pp.~625--635. \href{https://doi.org/10.1007/978-3-030-79876-5_37}{doi:10.1007/978-3-030-79876-5\_37}.
+
+\end{thebibliography}
+\end{document}
