@@ -126,3 +126,10 @@ The proofs, the Lean code, the computations and the first draft of the paper wer
 - X. He, L. Post, [Asymptotically half of binary words are shuffle squares](https://arxiv.org/abs/2512.12077), 2025. Shows why this counting method cannot work for two letters.
 
 The paper has the full list.
+
+## License
+
+- The code and Lean proofs (everything outside `paper/`) are under the [MIT License](LICENSE).
+- The paper (`paper/`) is under [Creative Commons Attribution 4.0 International](paper/LICENSE) (CC BY 4.0).
+
+© 2026 Clément Camin
